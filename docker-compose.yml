@@ -1,0 +1,71 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: biometric_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-biometric_db}
+      POSTGRES_USER: ${POSTGRES_USER:-biometric_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-biometric_pass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5433:5432"
+    networks:
+      - biometric_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-biometric_user} -d ${POSTGRES_DB:-biometric_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: biometric_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-biometric_user}:${POSTGRES_PASSWORD:-biometric_pass}@postgres:5432/${POSTGRES_DB:-biometric_db}
+      SECRET_KEY: ${SECRET_KEY:-supersecretkey_change_in_production}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      CROSSCHEX_API_KEY: ${CROSSCHEX_API_KEY:-17f9ea4610ab4197fd04e9d285c45a15}
+      CROSSCHEX_API_SECRET: ${CROSSCHEX_API_SECRET:-ae02e99c670192287bb90d7b85216399}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - device_logs:/app/logs
+    networks:
+      - biometric_net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    container_name: biometric_frontend
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    networks:
+      - biometric_net
+
+volumes:
+  postgres_data:
+  device_logs:
+
+networks:
+  biometric_net:
+    driver: bridge
