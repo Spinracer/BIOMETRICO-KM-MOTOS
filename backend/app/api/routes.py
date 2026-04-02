@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, desc
@@ -6,7 +6,9 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional, List
 from pydantic import BaseModel
 import io
+from pathlib import Path
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.auth import (
     verify_password, hash_password, create_access_token,
@@ -22,6 +24,40 @@ from app.services.crosschex import get_token
 
 router = APIRouter()
 
+ENV_PATH = Path(__file__).resolve().parents[3] / '.env'
+
+def _read_env_file() -> dict:
+    config = {}
+    if not ENV_PATH.exists():
+        return config
+    for line in ENV_PATH.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        config[key.strip()] = value.strip()
+    return config
+
+
+def _write_env_file(changes: dict):
+    lines = []
+    current = _read_env_file()
+
+    # update data in current env dict
+    for key, value in changes.items():
+        current[key] = value
+
+    for key, value in current.items():
+        lines.append(f"{key}={value}")
+
+    ENV_PATH.write_text('\n'.join(lines) + '\n')
+
+
+class ConfigItem(BaseModel):
+    key: str
+    value: str
+
+
 # ─── AUTH ───────────────────────────────────────────────────────────────
 @router.post("/auth/login")
 async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
@@ -36,6 +72,54 @@ async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = 
 @router.get("/auth/me")
 async def me(current_user: User = Depends(get_current_user)):
     return {"username": current_user.username, "full_name": current_user.full_name, "is_admin": current_user.is_admin}
+
+
+@router.get("/config")
+async def get_config(_=Depends(get_admin_user)):
+    """Retorna valores de configuración útiles para la UI."""
+    config = _read_env_file()
+    keys = [
+        "DATABASE_URL",
+        "SECRET_KEY",
+        "FRONTEND_URL",
+        "CROSSCHEX_API_URL",
+        "CROSSCHEX_API_KEY",
+        "CROSSCHEX_API_SECRET",
+        "SYNC_INTERVAL_MINUTES",
+        "LATE_TOLERANCE_MINUTES",
+    ]
+    return {k: config.get(k, getattr(settings, k, None)) for k in keys}
+
+
+@router.put("/config")
+async def update_config(item: ConfigItem, _=Depends(get_admin_user)):
+    """Actualiza el archivo .env del sistema y settings en memoria."""
+    if item.key not in [
+        "DATABASE_URL",
+        "SECRET_KEY",
+        "FRONTEND_URL",
+        "CROSSCHEX_API_URL",
+        "CROSSCHEX_API_KEY",
+        "CROSSCHEX_API_SECRET",
+        "SYNC_INTERVAL_MINUTES",
+        "LATE_TOLERANCE_MINUTES",
+    ]:
+        raise HTTPException(400, "Clave de configuración no permitida")
+
+    # Actualiza en .env
+    _write_env_file({item.key: item.value})
+
+    # Aplica al settings en memoria si existe el atributo
+    if hasattr(settings, item.key):
+        try:
+            typed_value = item.value
+            if item.key in ["SYNC_INTERVAL_MINUTES", "LATE_TOLERANCE_MINUTES", "ACCESS_TOKEN_EXPIRE_MINUTES"]:
+                typed_value = int(item.value)
+            setattr(settings, item.key, typed_value)
+        except ValueError:
+            raise HTTPException(400, "Valor de configuración inválido")
+
+    return {"ok": True, "key": item.key, "value": item.value}
 
 
 # ─── EMPLOYEES ──────────────────────────────────────────────────────────

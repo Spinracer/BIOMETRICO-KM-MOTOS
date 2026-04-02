@@ -15,6 +15,7 @@ const NAV = [
   { to: '/schedules', icon: Calendar, label: 'Horarios' },
   { to: '/alerts', icon: Bell, label: 'Alertas' },
   { to: '/reports', icon: BarChart2, label: 'Reportes' },
+  { to: '/settings', icon: UserCog, label: 'Configuración', adminOnly: true },
   { to: '/users', icon: UserCog, label: 'Usuarios', adminOnly: true },
 ]
 

@@ -1,10 +1,10 @@
-version: "3.9"
-
 services:
   postgres:
     image: postgres:16-alpine
     container_name: biometric_db
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-biometric_db}
       POSTGRES_USER: ${POSTGRES_USER:-biometric_user}
@@ -28,14 +28,17 @@ services:
       dockerfile: Dockerfile
     container_name: biometric_backend
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-biometric_user}:${POSTGRES_PASSWORD:-biometric_pass}@postgres:5432/${POSTGRES_DB:-biometric_db}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-biometric_user}:${POSTGRES_PASSWORD:-biometric_pass}@postgres:5432/${POSTGRES_DB:-biometric_db}}
       SECRET_KEY: ${SECRET_KEY:-supersecretkey_change_in_production}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:7810}
       CROSSCHEX_API_KEY: ${CROSSCHEX_API_KEY:-17f9ea4610ab4197fd04e9d285c45a15}
       CROSSCHEX_API_SECRET: ${CROSSCHEX_API_SECRET:-ae02e99c670192287bb90d7b85216399}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-5}
     ports:
-      - "8000:8000"
+      - "8210:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,8 +58,10 @@ services:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: biometric_frontend
     restart: unless-stopped
+    env_file:
+      - .env
     ports:
-      - "3001:80"
+      - "7810:80"
     depends_on:
       - backend
     networks:

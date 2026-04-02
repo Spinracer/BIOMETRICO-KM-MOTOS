@@ -74,10 +74,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+allow_origins = [o.strip() for o in settings.ALLOW_ORIGINS.split(",") if o.strip()]
+
+# For dev: allow all origins if requested
+if allow_origins == ["*"]:
+    cors_origins = ["*"]
+    allow_credentials = False
+else:
+    cors_origins = allow_origins
+    allow_credentials = True
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_URL, "http://localhost:3000", "http://localhost:5173"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )

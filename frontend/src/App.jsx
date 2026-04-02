@@ -8,6 +8,7 @@ import Employees from './pages/Employees'
 import Schedules from './pages/Schedules'
 import Alerts from './pages/Alerts'
 import Reports from './pages/Reports'
+import Config from './pages/Config'
 import Users from './pages/Users'
 
 function PrivateRoute({ children }) {
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="schedules" element={<Schedules />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="settings" element={<Config />} />
             <Route path="users" element={<Users />} />
           </Route>
           <Route path="*" element={<Navigate to="/" />} />

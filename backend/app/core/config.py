@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     # CORS
     FRONTEND_URL: str = "http://localhost:3000"
+    ALLOW_ORIGINS: str = "*"  # Comma-separated allowed origins; use '*' para testing
 
     # Sync schedule (minutos entre sincronizaciones automáticas)
     SYNC_INTERVAL_MINUTES: int = 5
